@@ -4,7 +4,7 @@ html {
 
 @font-face {
     font-family: 'Quantum';
-    src: url('/Un Neurosite/images/OurTeam/poze text/Quantum.otf') format('opentype');
+    src: url('../../images/OurTeam/poze text/Quantum.otf') format('opentype');
     font-display: swap;
 }
 
@@ -39,6 +39,13 @@ body {
     /* min-height: 70vh; */
 }
 
+.title-images {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+}
+
 .page-title {
     text-align: center;
     font-size: clamp(2.5rem, 5vw, 4rem);
@@ -53,12 +60,9 @@ body {
     -webkit-text-fill-color: transparent;
     background-clip: text;
     animation: shimmer 6s linear infinite;
-    text-shadow: 0 0 30px rgba(181, 23, 158, 0.6),
-             
-    display: block;
-    margin-left: auto;
-    margin-right: auto;
+    text-shadow: 0 0 30px rgba(181, 23, 158, 0.6);
     max-width: 600px;
+    width: 100%;
     height: auto;
 }
 
@@ -69,10 +73,10 @@ body {
 
 /* Team Grid */
 .team-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
     gap: 40px;
-    justify-items: center;
     position: relative;
     z-index: 2;
 }
@@ -82,7 +86,7 @@ body {
     background: #18181b;
     border-radius: 25px;
     padding: 0;
-    width: 100%;
+    flex: 1 1 340px;
     max-width: 380px;
     position: relative;
     overflow: hidden;
@@ -251,11 +255,12 @@ body {
     }
     
     .team-grid {
-        grid-template-columns: repeat(2, 1fr);
+        justify-content: center;
         gap: 30px;
     }
     
     .team-card {
+        flex: 1 1 100%;
         max-width: 100%;
     }
     

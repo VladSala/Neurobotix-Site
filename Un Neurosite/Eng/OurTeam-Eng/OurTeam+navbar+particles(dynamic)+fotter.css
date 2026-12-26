@@ -2,6 +2,12 @@ html {
     background-color: #000;
 }
 
+@font-face {
+    font-family: 'Quantum';
+    src: url('../../images/OurTeam/poze text/Quantum.otf') format('opentype');
+    font-display: swap;
+}
+
 
 * {
     margin: 0;
@@ -33,22 +39,30 @@ body {
     /* min-height: 70vh; */
 }
 
+.title-images {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+}
+
 .page-title {
     text-align: center;
     font-size: clamp(2.5rem, 5vw, 4rem);
     font-weight: 700;
+    font-family: 'Quantum', 'Poppins', sans-serif;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
     margin-bottom: 80px;
-    background: linear-gradient(45deg, #ffffff, #e0e0e0, #ffffff);
+    background: linear-gradient(45deg,#b5179e,#6a00f4, #8714ad, #6a00f4, #b5179e);
     background-size: 200% 200%;
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
-    animation: shimmer 3s ease-in-out infinite;
-    text-shadow: 0 0 30px rgba(255, 255, 255, 0.3);
-    display: block;
-    margin-left: auto;
-    margin-right: auto;
+    animation: shimmer 6s linear infinite;
+    text-shadow: 0 0 30px rgba(181, 23, 158, 0.6);
     max-width: 600px;
+    width: 100%;
     height: auto;
 }
 
@@ -59,10 +73,10 @@ body {
 
 /* Team Grid */
 .team-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
     gap: 40px;
-    justify-items: center;
     position: relative;
     z-index: 2;
 }
@@ -72,7 +86,7 @@ body {
     background: #18181b;
     border-radius: 25px;
     padding: 0;
-    width: 100%;
+    flex: 1 1 340px;
     max-width: 380px;
     position: relative;
     overflow: hidden;
@@ -112,7 +126,7 @@ body {
     overflow: hidden;
     border-radius: 25px 25px 0 0;
     background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    -webkit-mask-image: -webkit-radial-gradient(white, black);
+    mask-image: radial-gradient(white, black);
     z-index: 1;
 }
 
@@ -127,6 +141,15 @@ body {
 
 .team-card:hover .card-image {
     transform: scale(1.1);
+}
+
+/* Keep English team portraits framed exactly like the Romanian page. */
+.card-image-container {
+    height: 375px;
+}
+
+.card-image {
+    object-position: center 25%;
 }
 
 /* Fallback for missing images */
@@ -241,11 +264,12 @@ body {
     }
     
     .team-grid {
-        grid-template-columns: repeat(2, 1fr);
+        justify-content: center;
         gap: 30px;
     }
     
     .team-card {
+        flex: 1 1 100%;
         max-width: 100%;
     }
     

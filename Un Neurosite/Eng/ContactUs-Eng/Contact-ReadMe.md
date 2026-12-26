@@ -39,28 +39,37 @@
 
 ## ⚙️ **Configuration:**
 
-### **Database Settings** (in `contact_backend.php`):
-```php
-$host = 'localhost';           // Your database host
-$dbname = 'neurobotix_contact'; // Database name
-$username = 'root';            // Database username
-$password = '';                // Database password
+### **Database Settings**
+
+Set these environment variables in Apache, Nginx/PHP-FPM, or your hosting control panel. Do not store production credentials in the repository.
+
+```text
+NEUROBOTIX_DB_HOST=localhost
+NEUROBOTIX_DB_NAME=neurobotix_contact
+NEUROBOTIX_DB_USER=neurobotix_app
+NEUROBOTIX_DB_PASSWORD=use-a-strong-unique-password
 ```
 
-### **Email Settings** (in `contact_backend.php`):
-```php
-$to_email = 'ftc.neurobotix@gmail.com';  // Where to send notifications
-$from_email = 'noreply@neurobotix.com';   // From email address
-$from_name = 'Neurobotix Contact Form';   // From name
+### **Email Settings**
+
+```text
+NEUROBOTIX_CONTACT_TO=ftc.neurobotix@gmail.com
+NEUROBOTIX_MAIL_FROM=noreply@your-domain.example
 ```
 
 ## 🔐 **Admin Access:**
 
 - **URL:** `yourdomain.com/admin_panel.php`
-- **Username:** `admin`
-- **Password:** `admin123`
+There is intentionally no default administrator account. Generate a password hash on the server, then insert your own administrator after importing the SQL schema:
 
-**⚠️ Change these credentials after first login!**
+```bash
+php -r "echo password_hash('choose-a-strong-password', PASSWORD_DEFAULT), PHP_EOL;"
+```
+
+```sql
+INSERT INTO admin_users (username, password_hash, email)
+VALUES ('your-admin-name', 'paste-the-generated-hash-here', 'you@example.com');
+```
 
 ## 🧪 **Testing:**
 
@@ -78,10 +87,11 @@ $from_name = 'Neurobotix Contact Form';   // From name
 
 ## 🚨 **Security Features:**
 
-- **Input validation** and sanitization
+- **Input validation**, length limits, and HTML escaping
 - **SQL injection protection** with prepared statements
-- **CSRF protection** in admin panel
-- **Session-based authentication**
+- **CSRF protection** for administrator login and logout
+- **Hardened session cookies** and session-ID regeneration on login
+- **Rate limiting** (three submissions per IP address per minute) and a spam honeypot
 - **IP address logging** for security
 
 ## 🔧 **Troubleshooting:**

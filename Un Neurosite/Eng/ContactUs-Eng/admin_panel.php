@@ -1,28 +1,38 @@
 <?php
-session_start();
+declare(strict_types=1);
 
-// Database configuration
-$host = 'localhost';
-$dbname = 'neurobotix_contact';
-$username = 'root';
-$password = '';
+$isHttps = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+session_set_cookie_params([
+    'httponly' => true,
+    'samesite' => 'Lax',
+    'secure' => $isHttps,
+]);
+session_start();
+require_once __DIR__ . '/../../config.php';
+
+if (!isset($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
 
 // Check if user is logged in
 if (!isset($_SESSION['admin_logged_in'])) {
     // Handle login
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login'])) {
+        if (!hash_equals($_SESSION['csrf_token'], $_POST['csrf_token'] ?? '')) {
+            $error = 'Invalid request. Please try again.';
+        } else {
         $input_username = $_POST['username'];
         $input_password = $_POST['password'];
         
         try {
-            $pdo = new PDO("mysql:host=$host;dbname=$dbname;charset=utf8", $username, $password);
-            $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+            $pdo = neurobotixPdo();
             
             $stmt = $pdo->prepare("SELECT * FROM admin_users WHERE username = ?");
             $stmt->execute([$input_username]);
             $user = $stmt->fetch();
             
             if ($user && password_verify($input_password, $user['password_hash'])) {
+                session_regenerate_id(true);
                 $_SESSION['admin_logged_in'] = true;
                 $_SESSION['admin_username'] = $user['username'];
                 
@@ -32,8 +42,10 @@ if (!isset($_SESSION['admin_logged_in'])) {
             } else {
                 $error = "Invalid username or password";
             }
-        } catch (Exception $e) {
-            $error = "Database error: " . $e->getMessage();
+        } catch (Throwable $e) {
+            neurobotixLog($e);
+            $error = 'Unable to sign in right now. Please try again later.';
+        }
         }
     }
     
@@ -70,6 +82,7 @@ if (!isset($_SESSION['admin_logged_in'])) {
                 <?php endif; ?>
                 
                 <form method="POST">
+                    <input type="hidden" name="csrf_token" value="<?php echo neurobotixEscape($_SESSION['csrf_token']); ?>">
                     <div class="form-group">
                         <label for="username">Username:</label>
                         <input type="text" id="username" name="username" required>
@@ -81,9 +94,6 @@ if (!isset($_SESSION['admin_logged_in'])) {
                     <button type="submit" name="login" class="login-btn">Login</button>
                 </form>
                 
-                <div style="text-align: center; margin-top: 20px; color: #888;">
-                    <p>Default: admin / admin123</p>
-                </div>
             </div>
         </body>
         </html>
@@ -92,24 +102,30 @@ if (!isset($_SESSION['admin_logged_in'])) {
     }
 }
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['logout'])) {
+    if (!hash_equals($_SESSION['csrf_token'], $_POST['csrf_token'] ?? '')) {
+        http_response_code(403);
+        exit('Invalid request.');
+    }
+
+    session_unset();
+    session_destroy();
+    header('Location: admin_panel.php');
+    exit;
+}
+
 // User is logged in, show admin panel
 try {
-    $pdo = new PDO("mysql:host=$host;dbname=$dbname;charset=utf8", $username, $password);
-    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $pdo = neurobotixPdo();
     
     // Get messages
     $stmt = $pdo->query("SELECT * FROM contact_messages ORDER BY created_at DESC");
     $messages = $stmt->fetchAll();
     
-    // Handle logout
-    if (isset($_GET['logout'])) {
-        session_destroy();
-        header('Location: admin_panel.php');
-        exit;
-    }
-    
-} catch (Exception $e) {
-    $error = "Database error: " . $e->getMessage();
+} catch (Throwable $e) {
+    neurobotixLog($e);
+    $messages = [];
+    $error = 'Messages are temporarily unavailable.';
 }
 ?>
 
@@ -144,7 +160,10 @@ try {
             <h1>🤖 Neurobotix Admin Panel</h1>
             <p>Welcome, <?php echo htmlspecialchars($_SESSION['admin_username']); ?>!</p>
         </div>
-        <a href="?logout=1" class="logout-btn">Logout</a>
+        <form method="POST" style="margin: 0;">
+            <input type="hidden" name="csrf_token" value="<?php echo neurobotixEscape($_SESSION['csrf_token']); ?>">
+            <button type="submit" name="logout" class="logout-btn">Logout</button>
+        </form>
     </div>
     
     <div class="stats">

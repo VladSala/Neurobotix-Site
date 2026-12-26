@@ -1,20 +1,16 @@
 <?php
-// Database configuration
-$host = 'localhost';
-$dbname = 'neurobotix_contact';
-$username = 'root';
-$password = '';
+declare(strict_types=1);
 
-// Email configuration
-$to_email = 'ftc.neurobotix@gmail.com';
-$from_email = 'noreply@neurobotix.com';
+require_once __DIR__ . '/../../config.php';
+
+// Email configuration. Configure production addresses with environment variables.
+$to_email = getenv('NEUROBOTIX_CONTACT_TO') ?: 'ftc.neurobotix@gmail.com';
+$from_email = getenv('NEUROBOTIX_MAIL_FROM') ?: 'noreply@neurobotix.com';
 $from_name = 'Neurobotix Contact Form';
 
 // Set headers for JSON response
 header('Content-Type: application/json');
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: POST');
-header('Access-Control-Allow-Headers: Content-Type');
+header('X-Content-Type-Options: nosniff');
 
 // Only allow POST requests
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -34,31 +30,45 @@ try {
     $name = trim($input['name'] ?? '');
     $email = trim($input['email'] ?? '');
     $message = trim($input['message'] ?? '');
+    $website = trim($input['website'] ?? '');
+
+    if ($website !== '') {
+        // Silently accept submissions caught by the hidden honeypot field.
+        echo json_encode(['success' => true, 'message' => 'Message sent successfully.']);
+        exit;
+    }
     
     // Validate input
     if (empty($name) || empty($email) || empty($message)) {
-        throw new Exception('All fields are required');
+        http_response_code(422);
+        echo json_encode(['success' => false, 'message' => 'All fields are required.']);
+        exit;
     }
     
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        throw new Exception('Invalid email format');
+    if (strpbrk($email, "\r\n") !== false || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        http_response_code(422);
+        echo json_encode(['success' => false, 'message' => 'Please enter a valid email address.']);
+        exit;
     }
     
-    // Connect to database
-    $pdo = new PDO("mysql:host=$host;dbname=$dbname;charset=utf8", $username, $password);
-    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-    
-    // Create table if it doesn't exist
-    $createTable = "CREATE TABLE IF NOT EXISTS contact_messages (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        name VARCHAR(100) NOT NULL,
-        email VARCHAR(100) NOT NULL,
-        message TEXT NOT NULL,
-        ip_address VARCHAR(45),
-        user_agent TEXT,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    )";
-    $pdo->exec($createTable);
+    if (strlen($name) > 100 || strlen($email) > 254 || strlen($message) > 5000) {
+        http_response_code(422);
+        echo json_encode(['success' => false, 'message' => 'One or more fields are too long.']);
+        exit;
+    }
+
+    // Connect using credentials supplied by the web server environment.
+    $pdo = neurobotixPdo();
+
+    // Limit each IP address to three submissions per minute.
+    $ipAddress = substr((string) ($_SERVER['REMOTE_ADDR'] ?? 'Unknown'), 0, 45);
+    $rateLimit = $pdo->prepare('SELECT COUNT(*) FROM contact_messages WHERE ip_address = ? AND created_at > (NOW() - INTERVAL 1 MINUTE)');
+    $rateLimit->execute([$ipAddress]);
+    if ((int) $rateLimit->fetchColumn() >= 3) {
+        http_response_code(429);
+        echo json_encode(['success' => false, 'message' => 'Too many messages. Please try again in a minute.']);
+        exit;
+    }
     
     // Insert message into database
     $stmt = $pdo->prepare("INSERT INTO contact_messages (name, email, message, ip_address, user_agent) VALUES (?, ?, ?, ?, ?)");
@@ -66,12 +76,16 @@ try {
         $name,
         $email,
         $message,
-        $_SERVER['REMOTE_ADDR'] ?? 'Unknown',
-        $_SERVER['HTTP_USER_AGENT'] ?? 'Unknown'
+        $ipAddress,
+        substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? 'Unknown'), 0, 1000)
     ]);
+
+    $safeName = neurobotixEscape($name);
+    $safeEmail = neurobotixEscape($email);
+    $safeMessage = nl2br(neurobotixEscape($message));
     
     // Prepare email content
-    $subject = "New Contact Form Message from $name";
+    $subject = 'New Contact Form Message from ' . str_replace(["\r", "\n"], ' ', $name);
     
     $emailBody = "
     <html>
@@ -96,19 +110,19 @@ try {
             <div class='content'>
                 <div class='field'>
                     <span class='label'>👤 Name:</span>
-                    <span class='value'>$name</span>
+                    <span class='value'>$safeName</span>
                 </div>
                 <div class='field'>
                     <span class='label'>📧 Email:</span>
-                    <span class='value'>$email</span>
+                    <span class='value'>$safeEmail</span>
                 </div>
                 <div class='field'>
                     <span class='label'>💬 Message:</span>
-                    <div class='value' style='margin-top: 10px; background: white; padding: 15px; border-radius: 5px; border-left: 4px solid #9370db;'>$message</div>
+                    <div class='value' style='margin-top: 10px; background: white; padding: 15px; border-radius: 5px; border-left: 4px solid #9370db;'>$safeMessage</div>
                 </div>
                 <div class='field'>
                     <span class='label'>🌐 IP Address:</span>
-                    <span class='value'>" . ($_SERVER['REMOTE_ADDR'] ?? 'Unknown') . "</span>
+                    <span class='value'>" . neurobotixEscape($ipAddress) . "</span>
                 </div>
                 <div class='field'>
                     <span class='label'>⏰ Time:</span>
@@ -117,7 +131,7 @@ try {
             </div>
             <div class='footer'>
                 <p>This message was sent automatically from the Neurobotix contact form</p>
-                <p>You can reply directly to: $email</p>
+                <p>You can reply directly to: $safeEmail</p>
             </div>
         </div>
     </body>
@@ -137,7 +151,7 @@ try {
     $mailSent = mail($to_email, $subject, $emailBody, implode("\r\n", $headers));
     
     if (!$mailSent) {
-        throw new Exception('Failed to send email notification');
+        error_log('[Neurobotix contact] Notification email could not be sent for message ID ' . $pdo->lastInsertId());
     }
     
     // Send auto-reply to user
@@ -159,10 +173,10 @@ try {
                 <h2>🤖 Thank you for contacting Neurobotix!</h2>
             </div>
             <div class='content'>
-                <p>Dear <strong>$name</strong>,</p>
+                <p>Dear <strong>$safeName</strong>,</p>
                 <p>Thank you for reaching out to us! We have received your message and will get back to you as soon as possible.</p>
                 <p><strong>Your message:</strong></p>
-                <div style='background: white; padding: 15px; border-radius: 5px; border-left: 4px solid #9370db; margin: 15px 0;'>$message</div>
+                <div style='background: white; padding: 15px; border-radius: 5px; border-left: 4px solid #9370db; margin: 15px 0;'>$safeMessage</div>
                 <p>We typically respond within 24-48 hours during business days.</p>
                 <p>Best regards,<br><strong>The Neurobotix Team</strong></p>
             </div>
@@ -182,7 +196,9 @@ try {
         'X-Mailer: PHP/' . phpversion()
     ];
     
-    mail($email, $userSubject, $userBody, implode("\r\n", $userHeaders));
+    if (!mail($email, $userSubject, $userBody, implode("\r\n", $userHeaders))) {
+        error_log('[Neurobotix contact] Auto-reply email could not be sent for message ID ' . $pdo->lastInsertId());
+    }
     
     // Success response
     echo json_encode([
@@ -191,17 +207,12 @@ try {
         'id' => $pdo->lastInsertId()
     ]);
     
-} catch (Exception $e) {
+} catch (Throwable $e) {
+    neurobotixLog($e);
     http_response_code(500);
     echo json_encode([
         'success' => false,
-        'message' => 'Error: ' . $e->getMessage()
-    ]);
-} catch (PDOException $e) {
-    http_response_code(500);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Database error: ' . $e->getMessage()
+        'message' => 'We could not send your message right now. Please try again later.'
     ]);
 }
 ?>

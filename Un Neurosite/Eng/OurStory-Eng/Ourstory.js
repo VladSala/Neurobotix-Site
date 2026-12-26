@@ -182,12 +182,12 @@ function updateHomeParticles() {
 let currentLanguage = 'RO';
 
 const languagePaths = {
-  'Home.html':      { ro: '/Un Neurosite/Ro/Home-Ro/Home.html', eng: '/Un Neurosite/Eng/Home-Eng/Home.html' },
-  'OurStory.html':  { ro: '/Un Neurosite/Ro/OurStory-ro/OurStory.html', eng: '/Un Neurosite/Eng/OurStory-Eng/OurStory.html' },
-  'OurTeam.html':   { ro: '/Un Neurosite/Ro/OurTeam-Ro/OurTeam.html', eng: '/Un Neurosite/Eng/OurTeam-Eng/OurTeam.html' },
-  'Events.html':    { ro: '/Un Neurosite/Ro/Events-Ro/Events.html', eng: '/Un Neurosite/Eng/Events-Eng/Events.html' },
-  'Sponsors.html':  { ro: '/Un Neurosite/Ro/Sponors-Ro/Sponsors.html', eng: '/Un Neurosite/Eng/Sponors-Eng/Sponsors.html' },
-  'Contact.html':   { ro: '/Un Neurosite/Ro/ContactUs-Ro/Contact.html', eng: '/Un Neurosite/Eng/ContactUs-Eng/Contact.html' }
+  'Home.html':      { ro: '../../Ro/Home-Ro/Home.html', eng: '../../Eng/Home-Eng/Home.html' },
+  'OurStory.html':  { ro: '../../Ro/OurStory-Ro/OurStory.html', eng: '../../Eng/OurStory-Eng/OurStory.html' },
+  'OurTeam.html':   { ro: '../../Ro/OurTeam-Ro/OurTeam.html', eng: '../../Eng/OurTeam-Eng/OurTeam.html' },
+  'Events.html':    { ro: '../../Ro/Events-Ro/Events.html', eng: '../../Eng/Events-Eng/Events.html' },
+  'Sponsors.html':  { ro: '../../Ro/Sponors-Ro/Sponsors.html', eng: '../../Eng/Sponors-Eng/Sponsors.html' },
+  'Contact.html':   { ro: '../../Ro/ContactUs-Ro/Contact.html', eng: '../../Eng/ContactUs-Eng/Contact.html' }
 };
 
 function toggleLanguage() {
